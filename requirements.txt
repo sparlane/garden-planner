@@ -5,7 +5,7 @@ markdown==3.11.4
 Pillow==13.0.0
 
 # Database
-psycopg[binary,pool]==3.3.9
+psycopg[binary,pool]==3.3.10
 
 uwsgi==2.0.31
 
