@@ -80,12 +80,17 @@ class PotPendingCostTests(PotMediaMixin, CommerceFixtureTestCase):  # pylint: di
                                 operation_key=uuid4(), allocation_ids=ids, container_allocations=ids)
         return sum(line.cogs_amount for line in sale.lines.all())
 
+    def single_pot(self, report):
+        """Assert that the report contains exactly one pot and return it."""
+        self.assertEqual(len(report['pots']), 1)
+        return report['pots'][0]
+
     def test_numbered_pot_of_three_batches_equals_its_dispatch(self):
         """One pot, three plants, one container, and the sum the sale records."""
         plants = self.plants(3)
         fill = self.numbered(plants)
         report = pot_fill_pending_cost(fill)
-        pot, = report['pots']
+        pot = self.single_pot(report)
         self.assertEqual(report['pot_count'], 1)
         self.assertEqual(len({row['batch'] for row in pot['plants']}), 3)
         self.assertEqual(pot['container_unit'], fill.inventory_unit_id)
@@ -119,7 +124,7 @@ class PotPendingCostTests(PotMediaMixin, CommerceFixtureTestCase):  # pylint: di
         """A plant's earlier media is part of what its pot has cost."""
         plant, = self.plants(1)
         fill = self.potted_on(plant, self.media)
-        pot, = pot_fill_pending_cost(fill)['pots']
+        pot = self.single_pot(pot_fill_pending_cost(fill))
         self.assertEqual(pot['plants'][0]['committed']['total'], '100.0000')
         self.assertEqual(pot['total'], '205.0000')
         self.assertEqual(self.dispatch([plant]), Decimal(pot['total']))
@@ -128,7 +133,7 @@ class PotPendingCostTests(PotMediaMixin, CommerceFixtureTestCase):  # pylint: di
         """No container cost cannot be read as a free container."""
         plants = self.plants(1)
         report = pot_fill_pending_cost(self.numbered(plants, unit=self.unit(cost=None)))
-        pot, = report['pots']
+        pot = self.single_pot(report)
         self.assertTrue(pot['container_cost']['unknown_cost'])
         self.assertTrue(pot['unknown_cost'])
         self.assertIsNone(pot['total'])
@@ -149,7 +154,7 @@ class PotPendingCostTests(PotMediaMixin, CommerceFixtureTestCase):  # pylint: di
         plant, = self.plants(1)
         unpriced = make_stock_lot(item=self.media_item, location=self.store, quantity='100', base_unit_cost=None)
         report = pot_fill_pending_cost(self.potted_on(plant, unpriced))
-        pot, = report['pots']
+        pot = self.single_pot(report)
         self.assertTrue(pot['plants'][0]['committed']['unknown_cost'])
         self.assertIsNone(pot['total'])
         self.assertIsNone(report['total'])
@@ -160,7 +165,7 @@ class PotPendingCostTests(PotMediaMixin, CommerceFixtureTestCase):  # pylint: di
         imported = make_stock_lot(item=self.media_item, location=self.store, quantity='100',
                                   base_unit_cost=Decimal('3'), currency_code='USD')
         report = pot_fill_pending_cost(self.potted_on(plant, imported))
-        pot, = report['pots']
+        pot = self.single_pot(report)
         home = self.workspace.currency_code
         self.assertEqual(pot['totals'], sorted([
             {'currency_code': 'USD', 'amount': '150.0000'},
@@ -176,7 +181,7 @@ class PotPendingCostTests(PotMediaMixin, CommerceFixtureTestCase):  # pylint: di
         plants = self.plants(2)
         fill = self.numbered(plants)
         quarantine_stock(self.workspace, self.user, [{'type': 'plant', 'id': plants[1].pk}])
-        pot, = pot_fill_pending_cost(fill)['pots']
+        pot = self.single_pot(pot_fill_pending_cost(fill))
         self.assertEqual(pot['total'], '105.0000')
         self.assertFalse(pot['dispatchable'])
         self.assertEqual({row['plant']: row['dispatch_blocked'] for row in pot['plants']},
